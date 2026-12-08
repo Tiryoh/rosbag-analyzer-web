@@ -36,6 +36,11 @@ describe('sqlValidator', () => {
       expect(() => validateSql('SELECT COUNT(*), severity FROM rosout GROUP BY severity')).not.toThrow();
     });
 
+    it('should accept the read-only replace() string function', () => {
+      expect(() => validateSql("SELECT replace(message, 'old', 'new') FROM rosout")).not.toThrow();
+      expect(() => validateSql("SELECT REPLACE (node, '/', '') AS n FROM rosout GROUP BY n")).not.toThrow();
+    });
+
     it('should accept query with ORDER BY and LIMIT', () => {
       expect(() => validateSql('SELECT * FROM rosout ORDER BY timestamp DESC LIMIT 10')).not.toThrow();
     });
@@ -154,6 +159,13 @@ describe('sqlValidator', () => {
     it('should reject forbidden keywords adjacent to string literals', () => {
       expect(() => validateSql("SELECT * FROM rosout WHERE message = 'ok' OR severity = 'WARN' UNION SELECT * FROM diagnostics")).not.toThrow();
       expect(() => validateSql("SELECT * FROM rosout; INSERT INTO rosout VALUES (1)")).toThrow(SqlValidationError);
+    });
+  });
+
+  describe('REPLACE statement', () => {
+    it('should still reject REPLACE used as a statement keyword', () => {
+      expect(() => validateSql("WITH x AS (SELECT 1) REPLACE INTO rosout VALUES (1)")).toThrow('Forbidden keyword: REPLACE');
+      expect(() => validateSql("SELECT 1; REPLACE INTO rosout VALUES (1)")).toThrow(SqlValidationError);
     });
   });
 

@@ -21,6 +21,9 @@ const FORBIDDEN_KEYWORDS = [
   'ANALYZE',
 ];
 
+// Keywords that are also read-only SQLite functions; a following "(" marks a function call.
+const KEYWORDS_ALLOWED_AS_FUNCTIONS = new Set(['REPLACE']);
+
 const FORBIDDEN_FUNCTIONS = [
   'load_extension',
   'load_extension_file',
@@ -97,7 +100,8 @@ export function validateSql(sql: string): void {
   // Check for forbidden keywords first (before SELECT/WITH check)
   for (const keyword of FORBIDDEN_KEYWORDS) {
     // Use word boundaries to avoid false positives
-    const pattern = new RegExp(`\\b${keyword}\\b`, 'i');
+    const functionCallGuard = KEYWORDS_ALLOWED_AS_FUNCTIONS.has(keyword) ? '(?!\\s*\\()' : '';
+    const pattern = new RegExp(`\\b${keyword}\\b${functionCallGuard}`, 'i');
     if (pattern.test(code)) {
       throw new SqlValidationError(`Forbidden keyword: ${keyword}`);
     }
