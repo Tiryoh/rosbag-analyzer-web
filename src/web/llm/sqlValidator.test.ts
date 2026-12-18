@@ -162,6 +162,27 @@ describe('sqlValidator', () => {
     });
   });
 
+  describe('multiple statements with a trailing semicolon', () => {
+    it.each([
+      'SELECT 1; SELECT 2;',
+      'SELECT * FROM rosout; SELECT * FROM diagnostics;',
+      'SELECT 1;;',
+      'SELECT 1; -- c\nSELECT 2;',
+      'SELECT 1; /* c */ SELECT 2;',
+    ])('should reject %j', (sql) => {
+      expect(() => validateSql(sql)).toThrow('Multiple statements');
+    });
+
+    it.each([
+      'SELECT * FROM rosout;',
+      'SELECT * FROM rosout; -- note',
+      'SELECT * FROM rosout; /* note */',
+      "SELECT ';' FROM rosout;",
+    ])('should accept %j', (sql) => {
+      expect(() => validateSql(sql)).not.toThrow();
+    });
+  });
+
   describe('REPLACE statement', () => {
     it('should still reject REPLACE used as a statement keyword', () => {
       expect(() => validateSql("WITH x AS (SELECT 1) REPLACE INTO rosout VALUES (1)")).toThrow('Forbidden keyword: REPLACE');

@@ -74,6 +74,15 @@ function maskNonCode(sql: string): string {
 }
 
 /**
+ * Index of the statement-terminating semicolon in a masked query, or -1 if the
+ * last code character is not a semicolon. Whitespace and comments may follow it.
+ */
+function trailingSemicolonIndex(masked: string): number {
+  const last = masked.trimEnd().length - 1;
+  return last >= 0 && masked[last] === ';' ? last : -1;
+}
+
+/**
  * Validates a SQL query string.
  * Throws SqlValidationError if the query is not safe.
  */
@@ -91,9 +100,10 @@ export function validateSql(sql: string): void {
     throw new SqlValidationError('Query contains only comments');
   }
 
-  // Check for multiple statements (semicolon not at the end)
-  const semicolonIndex = normalized.lastIndexOf(';');
-  if (semicolonIndex >= 0 && semicolonIndex < normalized.length - 1) {
+  // Check for multiple statements: only one trailing semicolon is allowed
+  const terminator = trailingSemicolonIndex(code);
+  const body = terminator >= 0 ? code.slice(0, terminator) : code;
+  if (body.includes(';')) {
     throw new SqlValidationError('Multiple statements are not allowed');
   }
 
@@ -127,7 +137,7 @@ export function validateSql(sql: string): void {
  * so that a trailing line comment cannot swallow the closing parenthesis.
  */
 export function wrapWithLimit(sql: string, limit: number): string {
-  const last = maskNonCode(sql).trimEnd().length - 1;
-  const body = last >= 0 && sql[last] === ';' ? sql.slice(0, last) + sql.slice(last + 1) : sql;
+  const terminator = trailingSemicolonIndex(maskNonCode(sql));
+  const body = terminator >= 0 ? sql.slice(0, terminator) + sql.slice(terminator + 1) : sql;
   return `SELECT * FROM (\n${body.trim()}\n) LIMIT ${limit}`;
 }
